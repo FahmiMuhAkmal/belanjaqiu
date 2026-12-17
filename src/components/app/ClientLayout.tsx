@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Logo } from "@/components/app/Logo";
-import { RoleSwitch } from "@/components/app/RoleSwitch";
 import { SearchInput } from "@/components/app/SearchInput";
 import { UserAvatar } from "@/components/app/badges";
 import {
@@ -82,8 +81,6 @@ export function ClientLayout({ children, search }: { children: ReactNode; search
           />
 
           <div className="ml-auto flex items-center gap-2 md:ml-0">
-            <RoleSwitch />
-
             <Link
               to="/keranjang"
               aria-label={`Keranjang, ${cartCount} item`}
