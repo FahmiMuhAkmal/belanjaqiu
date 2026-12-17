@@ -8,6 +8,7 @@ import {
   monthlyRevenue,
   nextInvoiceCode,
   nextStatus,
+  percentChange,
 } from "@/lib/pricing";
 
 describe("aturan belanja", () => {
@@ -79,5 +80,11 @@ describe("aturan belanja", () => {
       { month: "2026-12", revenue: 70000, orders: 2 },
       { month: "2027-01", revenue: 30000, orders: 1 },
     ]);
+  });
+
+  it("menghitung persen kenaikan pendapatan, tanpa pembanding jika bulan lalu nol", () => {
+    expect(percentChange(100000, 125000)).toBe(25);
+    expect(percentChange(80000, 60000)).toBe(-25);
+    expect(percentChange(0, 50000)).toBeNull();
   });
 });

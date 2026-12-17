@@ -14,6 +14,7 @@ import {
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
+import { AdminCommandPalette } from "@/components/app/AdminCommandPalette";
 import { Logo } from "@/components/app/Logo";
 import { RoleSwitch } from "@/components/app/RoleSwitch";
 import { UserAvatar } from "@/components/app/badges";
@@ -25,8 +26,45 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useNow } from "@/hooks/use-motion";
+import { formatDate, toLocalStamp } from "@/lib/pricing";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+
+const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
+function greetingFor(hour: number) {
+  if (hour < 11) return "Selamat pagi";
+  if (hour < 15) return "Selamat siang";
+  if (hour < 18) return "Selamat sore";
+  return "Selamat malam";
+}
+
+function AdminGreeting({ name }: { name: string }) {
+  const now = useNow();
+  if (!now) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Selamat bekerja, <span className="font-semibold text-foreground">{name}</span>
+      </p>
+    );
+  }
+  const stamp = toLocalStamp(now);
+  return (
+    <div className="leading-tight">
+      <p className="text-sm text-muted-foreground">
+        {greetingFor(now.getHours())},{" "}
+        <span className="font-semibold text-foreground">{name}</span> 👋
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {DAYS[now.getDay()]}, {formatDate(stamp)} ·{" "}
+        <span className="font-semibold tabular-nums text-foreground">
+          {stamp.slice(11).replaceAll(":", ".")}
+        </span>
+      </p>
+    </div>
+  );
+}
 
 type AdminPath = "/admin" | "/admin/produk" | "/admin/pesanan" | "/admin/pengguna";
 
@@ -123,8 +161,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 <Icon className={cn("size-[18px]", active && "text-sidebar-primary")} />
                 {label}
                 {to === "/admin/pesanan" && toProcess > 0 && (
-                  <span className="ml-auto rounded-full bg-promo px-2 py-0.5 text-[11px] font-bold text-promo-foreground">
-                    {toProcess}
+                  <span className="relative ml-auto flex">
+                    <span className="absolute inset-0 animate-ping rounded-full bg-promo/60" />
+                    <span className="relative rounded-full bg-promo px-2 py-0.5 text-[11px] font-bold text-promo-foreground">
+                      {toProcess}
+                    </span>
                   </span>
                 )}
               </Link>
@@ -166,13 +207,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             <Link to="/admin" className="md:hidden" aria-label="Dashboard admin BelanjaQiu">
               <Logo />
             </Link>
-            <p className="hidden text-sm text-muted-foreground md:block">
-              Selamat bekerja,{" "}
-              <span className="font-semibold text-foreground">
-                {currentUser.name.split(" ")[0]}
-              </span>
-            </p>
+            <div className="hidden md:block">
+              <AdminGreeting name={currentUser.name.split(" ")[0] ?? currentUser.name} />
+            </div>
             <div className="ml-auto flex items-center gap-2">
+              <AdminCommandPalette />
               <RoleSwitch />
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -217,7 +256,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 py-5 md:px-8 md:py-8">{children}</main>
+        <main
+          key={pathname}
+          className="mx-auto w-full max-w-6xl px-4 py-5 animate-in fade-in slide-in-from-bottom-2 duration-500 md:px-8 md:py-8"
+        >
+          {children}
+        </main>
       </div>
 
       <nav

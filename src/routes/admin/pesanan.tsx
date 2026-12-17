@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ClipboardX, Eye } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ClipboardX, Columns3, Eye, Rows3 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import { AdminPageHeader, EmptyState, FilterChips } from "@/components/app/AdminLayout";
 import { AdvanceOrderButton } from "@/components/app/AdvanceOrderButton";
+import { OrderBoard } from "@/components/app/OrderBoard";
 import { OrderDetailDialog } from "@/components/app/OrderDetailDialog";
 import { SearchInput } from "@/components/app/SearchInput";
 import { StatusBadge } from "@/components/app/badges";
@@ -16,21 +17,55 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ORDER_STATUSES, type OrderStatus } from "@/data/types";
 import { formatDateTime, formatRupiah } from "@/lib/pricing";
 import { useStore } from "@/lib/store";
 
+type StatusFilter = "Semua" | OrderStatus;
+type View = "tabel" | "papan";
+
 export const Route = createFileRoute("/admin/pesanan")({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { q?: string; status?: OrderStatus; view?: View } => {
+    const q = search["q"];
+    const status = search["status"];
+    const view = search["view"];
+    return {
+      ...(typeof q === "string" && q ? { q } : {}),
+      ...(ORDER_STATUSES.includes(status as OrderStatus) ? { status: status as OrderStatus } : {}),
+      ...(view === "papan" ? { view: "papan" as const } : {}),
+    };
+  },
   head: () => ({ meta: [{ title: "Kelola Pesanan — Admin BelanjaQiu" }] }),
   component: OrdersPage,
 });
 
-type StatusFilter = "Semua" | OrderStatus;
-
 function OrdersPage() {
   const { orders } = useStore();
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<StatusFilter>("Semua");
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [query, setQuery] = useState(search.q ?? "");
+  const filter: StatusFilter = search.status ?? "Semua";
+  const view: View = search.view ?? "tabel";
+
+  // Follow URL changes (e.g. from the Ctrl+K palette) while staying on this page.
+  useEffect(() => setQuery(search.q ?? ""), [search.q]);
+
+  const setSearch = (patch: { q?: string; status?: StatusFilter; view?: View }) => {
+    const q = patch.q ?? query;
+    const status = patch.status ?? filter;
+    const nextView = patch.view ?? view;
+    void navigate({
+      replace: true,
+      search: {
+        ...(q.trim() ? { q } : {}),
+        ...(status !== "Semua" ? { status } : {}),
+        ...(nextView === "papan" ? { view: "papan" as const } : {}),
+      },
+    });
+  };
   const [openId, setOpenId] = useState<string | null>(null);
 
   // Look the order up on every render so status changes show inside the open dialog.
@@ -49,7 +84,7 @@ function OrdersPage() {
     const q = query.trim().toLowerCase();
     const digits = q.replace(/\D/g, "");
     return orders
-      .filter((o) => filter === "Semua" || o.status === filter)
+      .filter((o) => view === "papan" || filter === "Semua" || o.status === filter)
       .filter(
         (o) =>
           !q ||
@@ -58,7 +93,7 @@ function OrdersPage() {
           (digits.length >= 3 && o.phone.replace(/\D/g, "").includes(digits)),
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [orders, query, filter]);
+  }, [orders, query, filter, view]);
 
   const openCount = orders.filter((o) => o.status !== "Selesai").length;
 
@@ -67,24 +102,48 @@ function OrdersPage() {
       <AdminPageHeader
         title="Kelola Pesanan"
         description={`${orders.length} pesanan · ${openCount} perlu diproses`}
+        actions={
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={view}
+            onValueChange={(v) => v && setSearch({ view: v as View })}
+            aria-label="Tampilan pesanan"
+          >
+            <ToggleGroupItem value="tabel" className="px-3">
+              <Rows3 /> Tabel
+            </ToggleGroupItem>
+            <ToggleGroupItem value="papan" className="px-3">
+              <Columns3 /> Papan
+            </ToggleGroupItem>
+          </ToggleGroup>
+        }
       />
 
       <div className="space-y-3">
         <SearchInput
           value={query}
-          onChange={setQuery}
+          onChange={(v) => {
+            setQuery(v);
+            setSearch({ q: v });
+          }}
           placeholder="Cari invoice, nama penerima, atau nomor HP"
           label="Cari pesanan"
           className="md:max-w-sm"
         />
-        <FilterChips
-          label="Filter status pesanan"
-          options={options}
-          value={filter}
-          onChange={setFilter}
-        />
+        {view === "tabel" && (
+          <FilterChips
+            label="Filter status pesanan"
+            options={options}
+            value={filter}
+            onChange={(status) => setSearch({ status })}
+          />
+        )}
       </div>
 
+      {view === "papan" ? (
+        <OrderBoard orders={visible} onOpen={setOpenId} />
+      ) : (
       <div className="overflow-hidden rounded-3xl border bg-card shadow-soft">
         {visible.length === 0 ? (
           <EmptyState
@@ -151,6 +210,7 @@ function OrdersPage() {
           </div>
         )}
       </div>
+      )}
 
       <OrderDetailDialog
         order={openOrder}

@@ -103,6 +103,8 @@ interface Store extends AppState {
   addProduct: (input: ProductInput) => void;
   updateProduct: (id: string, input: ProductInput) => void;
   deleteProduct: (id: string) => void;
+  restoreProduct: (product: Product, index: number) => void;
+  setProductStock: (id: string, stock: number) => void;
   advanceOrder: (id: string) => Result<Order>;
   addUser: (input: UserInput) => Result;
   updateUser: (id: string, input: UserInput) => Result;
@@ -281,6 +283,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         cart: s.cart.filter((l) => l.productId !== id),
       }));
 
+    const restoreProduct: Store["restoreProduct"] = (product, index) =>
+      commit((s) => {
+        if (s.products.some((p) => p.id === product.id)) return s;
+        const products = [...s.products];
+        products.splice(Math.min(Math.max(index, 0), products.length), 0, product);
+        return { ...s, products };
+      });
+
+    const setProductStock: Store["setProductStock"] = (id, stock) => {
+      const next = Math.max(0, Math.floor(stock));
+      commit((s) => ({
+        ...s,
+        products: s.products.map((p) => (p.id === id ? { ...p, stock: next } : p)),
+        cart: s.cart
+          .map((l) => (l.productId === id ? { ...l, qty: Math.min(l.qty, next) } : l))
+          .filter((l) => l.qty > 0),
+      }));
+    };
+
     const advanceOrder: Store["advanceOrder"] = (id) => {
       const order = ref.current.orders.find((o) => o.id === id);
       if (!order) return fail("Pesanan tidak ditemukan.");
@@ -348,6 +369,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addProduct,
       updateProduct,
       deleteProduct,
+      restoreProduct,
+      setProductStock,
       advanceOrder,
       addUser,
       updateUser,

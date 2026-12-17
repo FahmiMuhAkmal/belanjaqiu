@@ -1,6 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PackageSearch, Pencil, Plus, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Minus,
+  PackageSearch,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AdminPageHeader, EmptyState, FilterChips } from "@/components/app/AdminLayout";
@@ -30,17 +39,46 @@ import {
 import { CATEGORIES, type Category, type Product } from "@/data/types";
 import { LOW_STOCK_LIMIT, formatRupiah } from "@/lib/pricing";
 import { useStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/produk")({
+  validateSearch: (search: Record<string, unknown>): { q?: string } => {
+    const q = search["q"];
+    return typeof q === "string" && q ? { q } : {};
+  },
   head: () => ({ meta: [{ title: "Kelola Produk — Admin BelanjaQiu" }] }),
   component: ProductsPage,
 });
 
 type CategoryFilter = "Semua" | "Stok menipis" | Category;
+type SortKey = "name" | "price" | "stock";
+type Sort = { key: SortKey; dir: "asc" | "desc" } | null;
 
 function ProductsPage() {
-  const { products, deleteProduct } = useStore();
-  const [query, setQuery] = useState("");
+  const { products, deleteProduct, restoreProduct, setProductStock } = useStore();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [query, setQuery] = useState(search.q ?? "");
+  const [sort, setSort] = useState<Sort>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+
+  // Follow URL changes (e.g. from the Ctrl+K palette) while staying on this page.
+  useEffect(() => setQuery(search.q ?? ""), [search.q]);
+
+  const onQuery = (q: string) => {
+    setQuery(q);
+    void navigate({ replace: true, search: q.trim() ? { q } : {} });
+  };
+
+  const toggleSort = (key: SortKey) =>
+    setSort((s) =>
+      s?.key !== key ? { key, dir: "asc" } : s.dir === "asc" ? { key, dir: "desc" } : null,
+    );
+
+  const changeStock = (p: Product, delta: number) => {
+    setProductStock(p.id, p.stock + delta);
+    setFlash(p.id);
+  };
   const [filter, setFilter] = useState<CategoryFilter>("Semua");
   const [form, setForm] = useState<{ open: boolean; product: Product | null }>({
     open: false,
@@ -61,12 +99,19 @@ function ProductsPage() {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return products.filter((p) => {
+    const rows = products.filter((p) => {
       if (filter === "Stok menipis" && p.stock > LOW_STOCK_LIMIT) return false;
       if (filter !== "Semua" && filter !== "Stok menipis" && p.category !== filter) return false;
       return !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
     });
-  }, [products, query, filter]);
+    if (!sort) return rows;
+    const sign = sort.dir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) =>
+      sort.key === "name"
+        ? sign * a.name.localeCompare(b.name, "id")
+        : sign * (a[sort.key] - b[sort.key]),
+    );
+  }, [products, query, filter, sort]);
 
   return (
     <div className="space-y-5">
@@ -83,7 +128,7 @@ function ProductsPage() {
       <div className="space-y-3">
         <SearchInput
           value={query}
-          onChange={setQuery}
+          onChange={onQuery}
           placeholder="Cari nama produk atau kategori"
           label="Cari produk"
           className="md:max-w-sm"
@@ -108,10 +153,23 @@ function ProductsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-4 md:pl-6">Produk</TableHead>
+                  <SortableHead
+                    label="Produk"
+                    sortKey="name"
+                    sort={sort}
+                    onSort={toggleSort}
+                    className="pl-4 md:pl-6"
+                  />
                   <TableHead className="hidden md:table-cell">Kategori</TableHead>
-                  <TableHead className="text-right">Harga</TableHead>
-                  <TableHead>Stok</TableHead>
+                  <SortableHead
+                    label="Harga"
+                    sortKey="price"
+                    sort={sort}
+                    onSort={toggleSort}
+                    className="text-right"
+                    align="end"
+                  />
+                  <SortableHead label="Stok" sortKey="stock" sort={sort} onSort={toggleSort} />
                   <TableHead className="pr-4 text-right md:pr-6">
                     <span className="sr-only">Aksi</span>
                   </TableHead>
@@ -119,7 +177,7 @@ function ProductsPage() {
               </TableHeader>
               <TableBody>
                 {visible.map((p) => (
-                  <TableRow key={p.id}>
+                  <TableRow key={p.id} className="animate-in fade-in duration-300">
                     <TableCell className="pl-4 md:pl-6">
                       <div className="flex min-w-48 items-center gap-3">
                         <ProductImage
@@ -143,7 +201,33 @@ function ProductsPage() {
                       {formatRupiah(p.price)}
                     </TableCell>
                     <TableCell>
-                      <StockBadge stock={p.stock} />
+                      <div className="flex min-w-36 items-center gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="size-7 rounded-full"
+                          aria-label={`Kurangi stok ${p.name}`}
+                          disabled={p.stock === 0}
+                          onClick={() => changeStock(p, -1)}
+                        >
+                          <Minus />
+                        </Button>
+                        <span
+                          key={flash === p.id ? `${p.id}-${p.stock}` : p.id}
+                          className={cn("inline-flex rounded-full", flash === p.id && "animate-flash")}
+                        >
+                          <StockBadge stock={p.stock} />
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="size-7 rounded-full"
+                          aria-label={`Tambah stok ${p.name}`}
+                          onClick={() => changeStock(p, 1)}
+                        >
+                          <Plus />
+                        </Button>
+                      </div>
                     </TableCell>
                     <TableCell className="pr-4 md:pr-6">
                       <div className="flex justify-end gap-1">
@@ -195,8 +279,19 @@ function ProductsPage() {
               className={buttonVariants({ variant: "destructive" })}
               onClick={() => {
                 if (!toDelete) return;
-                deleteProduct(toDelete.id);
-                toast.success(`${toDelete.name} dihapus`);
+                const removed = toDelete;
+                const index = products.findIndex((p) => p.id === removed.id);
+                deleteProduct(removed.id);
+                toast.success(`${removed.name} dihapus`, {
+                  duration: 6000,
+                  action: {
+                    label: "Urungkan",
+                    onClick: () => {
+                      restoreProduct(removed, index);
+                      toast.success(`${removed.name} dikembalikan`);
+                    },
+                  },
+                });
                 setToDelete(null);
               }}
             >
@@ -206,5 +301,43 @@ function ProductsPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+function SortableHead({
+  label,
+  sortKey,
+  sort,
+  onSort,
+  className,
+  align = "start",
+}: {
+  label: ReactNode;
+  sortKey: SortKey;
+  sort: Sort;
+  onSort: (key: SortKey) => void;
+  className?: string;
+  align?: "start" | "end";
+}) {
+  const active = sort?.key === sortKey;
+  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <TableHead
+      className={className}
+      aria-sort={!active ? "none" : sort.dir === "asc" ? "ascending" : "descending"}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className={cn(
+          "inline-flex cursor-pointer items-center gap-1 rounded-md py-1 font-medium transition-colors hover:text-foreground",
+          align === "end" && "flex-row-reverse",
+          active && "text-foreground",
+        )}
+      >
+        {label}
+        <Icon className={cn("size-3.5", !active && "opacity-50")} />
+      </button>
+    </TableHead>
   );
 }

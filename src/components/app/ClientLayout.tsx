@@ -1,10 +1,11 @@
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { ClipboardList, LogIn, LogOut, RotateCcw, ShoppingBasket, Store, UserRound, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Logo } from "@/components/app/Logo";
 import { SearchInput } from "@/components/app/SearchInput";
+import { BackToTop } from "@/components/app/StoreExtras";
 import { UserAvatar } from "@/components/app/badges";
 import {
   DropdownMenu,
@@ -15,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatRupiah } from "@/lib/pricing";
+import { CART_BUMP_EVENT } from "@/lib/fly-to-cart";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +31,14 @@ export function ClientLayout({ children, search }: { children: ReactNode; search
   const pathname = useLocation({ select: (l) => l.pathname });
   const params = useSearch({ strict: false });
   const tab = params.tab === "profil" ? "profil" : "pesanan";
+  const [bump, setBump] = useState(0);
+
+  useEffect(() => {
+    const onBump = () => setBump((n) => n + 1);
+    window.addEventListener(CART_BUMP_EVENT, onBump);
+    return () => window.removeEventListener(CART_BUMP_EVENT, onBump);
+  }, []);
+  const bumpClass = bump > 0 ? "animate-cart-bump" : "";
 
   const onCatalog = pathname === "/";
   const onOrders = pathname === "/akun" && tab === "pesanan";
@@ -86,7 +96,7 @@ export function ClientLayout({ children, search }: { children: ReactNode; search
               aria-label={`Keranjang, ${cartCount} item`}
               className="relative inline-flex h-10 items-center gap-2 rounded-full bg-primary px-3 text-primary-foreground transition-colors hover:bg-primary/90"
             >
-              <span className="relative">
+              <span key={bump} data-cart-target className={cn("relative inline-flex", bumpClass)}>
                 <ShoppingBasket className="size-5" />
                 {cartCount > 0 && (
                   <span
@@ -165,7 +175,14 @@ export function ClientLayout({ children, search }: { children: ReactNode; search
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-5 md:py-8">{children}</main>
+      <main
+        key={pathname}
+        className="mx-auto max-w-7xl px-4 py-5 animate-in fade-in slide-in-from-bottom-2 duration-500 md:py-8"
+      >
+        {children}
+      </main>
+
+      <BackToTop />
 
       <nav
         aria-label="Menu bawah"
@@ -175,7 +192,7 @@ export function ClientLayout({ children, search }: { children: ReactNode; search
           <Store className="size-5" /> Katalog
         </Link>
         <Link to="/keranjang" className={tabLink(onCart)}>
-          <span className="relative">
+          <span key={bump} className={cn("relative", bumpClass)}>
             <ShoppingBasket className="size-5" />
             {cartCount > 0 && (
               <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-promo px-1 text-[10px] font-bold text-promo-foreground">

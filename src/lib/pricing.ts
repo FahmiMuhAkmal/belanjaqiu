@@ -91,6 +91,12 @@ export function monthlyRevenue(
   });
 }
 
+/** Whole-number % change from `previous` to `current`; null when there is no base to compare. */
+export function percentChange(previous: number, current: number): number | null {
+  if (previous <= 0) return null;
+  return Math.round(((current - previous) / previous) * 100);
+}
+
 /** Local timestamp string for "now", YYYY-MM-DDTHH:mm:ss. */
 export function toLocalStamp(date: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");

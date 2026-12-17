@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MoreHorizontal, Pencil, Power, Trash2, UserPlus, UserX } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { AdminPageHeader, EmptyState, FilterChips } from "@/components/app/AdminLayout";
@@ -38,6 +38,10 @@ import { formatDate, formatRupiah, isPaid } from "@/lib/pricing";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/admin/pengguna")({
+  validateSearch: (search: Record<string, unknown>): { q?: string } => {
+    const q = search["q"];
+    return typeof q === "string" && q ? { q } : {};
+  },
   head: () => ({ meta: [{ title: "Kelola Pengguna — Admin BelanjaQiu" }] }),
   component: UsersPage,
 });
@@ -46,7 +50,17 @@ type RoleFilter = "Semua" | Role | "Nonaktif";
 
 function UsersPage() {
   const { users, orders, currentUser, toggleUserStatus, deleteUser } = useStore();
-  const [query, setQuery] = useState("");
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [query, setQuery] = useState(search.q ?? "");
+
+  // Follow URL changes (e.g. from the Ctrl+K palette) while staying on this page.
+  useEffect(() => setQuery(search.q ?? ""), [search.q]);
+
+  const onQuery = (q: string) => {
+    setQuery(q);
+    void navigate({ replace: true, search: q.trim() ? { q } : {} });
+  };
   const [filter, setFilter] = useState<RoleFilter>("Semua");
   const [form, setForm] = useState<{ open: boolean; user: User | null }>({
     open: false,
@@ -119,7 +133,7 @@ function UsersPage() {
       <div className="space-y-3">
         <SearchInput
           value={query}
-          onChange={setQuery}
+          onChange={onQuery}
           placeholder="Cari nama, email, atau nomor HP"
           label="Cari pengguna"
           className="md:max-w-sm"
