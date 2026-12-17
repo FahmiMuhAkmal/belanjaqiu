@@ -6,7 +6,7 @@ import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export function RoleSwitch({ tone = "default" }: { tone?: "default" | "dark" }) {
-  const { currentUser, switchRole } = useStore();
+  const { currentUser, logout } = useStore();
   const navigate = useNavigate();
   const target = currentUser?.role === "Admin" ? "Client" : "Admin";
 
@@ -14,14 +14,11 @@ export function RoleSwitch({ tone = "default" }: { tone?: "default" | "dark" }) 
     <button
       type="button"
       aria-label={`Beralih ke tampilan ${target}`}
-      onClick={() => {
-        const result = switchRole();
-        if (!result.ok) {
-          toast.error(result.error);
-          return;
-        }
-        toast.success(`Beralih ke tampilan ${result.value}`);
-        void navigate({ to: result.value === "Admin" ? "/admin" : "/" });
+      onClick={async () => {
+        // Switching role always ends the session so the other account must log in again.
+        await navigate({ to: "/login", search: { role: target } });
+        logout();
+        toast.info(`Silakan masuk dengan akun ${target}`);
       }}
       className={cn(
         "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",

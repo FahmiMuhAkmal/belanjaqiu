@@ -17,7 +17,6 @@ import type {
   OrderItem,
   PaymentMethod,
   Product,
-  Role,
   User,
 } from "@/data/types";
 import { calcTotals, findPromo, nextInvoiceCode, nextStatus, toLocalStamp } from "@/lib/pricing";
@@ -95,7 +94,6 @@ interface Store extends AppState {
   cartSubtotal: number;
   login: (userId: string) => Result<User>;
   logout: () => void;
-  switchRole: () => Result<Role>;
   addToCart: (productId: string) => Result;
   setCartQty: (productId: string, qty: number) => Result;
   setCartNote: (productId: string, note: string) => void;
@@ -170,18 +168,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     const logout: Store["logout"] = () =>
       commit((s) => ({ ...s, session: { ...s.session, userId: null } }));
-
-    const switchRole: Store["switchRole"] = () => {
-      const s = ref.current;
-      const current = s.users.find((u) => u.id === s.session.userId);
-      const target: Role = current?.role === "Admin" ? "Client" : "Admin";
-      const preferredId = target === "Admin" ? s.session.lastAdminId : s.session.lastClientId;
-      const candidates = s.users.filter((u) => u.role === target && u.status === "Aktif");
-      const next = candidates.find((u) => u.id === preferredId) ?? candidates[0];
-      if (!next) return fail(`Belum ada akun ${target} yang aktif.`);
-      const result = login(next.id);
-      return result.ok ? { ok: true, value: target } : result;
-    };
 
     const setCartQty: Store["setCartQty"] = (productId, qty) => {
       const product = ref.current.products.find((p) => p.id === productId);
@@ -351,7 +337,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {
       login,
       logout,
-      switchRole,
       addToCart,
       setCartQty,
       setCartNote,
