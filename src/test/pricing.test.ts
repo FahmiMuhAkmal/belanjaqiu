@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+
+import { PROMOS } from "@/data/mockData";
+import { calcTotals, findPromo, formatRupiah, nextInvoiceCode, nextStatus } from "@/lib/pricing";
+
+describe("aturan belanja", () => {
+  it("menulis harga sebagai Rp 15.000", () => {
+    expect(formatRupiah(15000)).toBe("Rp 15.000");
+    expect(formatRupiah(1250000)).toBe("Rp 1.250.000");
+  });
+
+  it("mengenakan ongkir Rp 15.000 sampai belanja Rp 100.000", () => {
+    expect(calcTotals([{ price: 50000, qty: 2 }], null)).toEqual({
+      subtotal: 100000,
+      discount: 0,
+      shippingFee: 15000,
+      total: 115000,
+    });
+  });
+
+  it("menggratiskan ongkir untuk belanja di atas Rp 100.000", () => {
+    const totals = calcTotals([{ price: 50500, qty: 2 }], null);
+    expect(totals.shippingFee).toBe(0);
+    expect(totals.total).toBe(101000);
+  });
+
+  it("HEMAT10 memotong 10% dari subtotal", () => {
+    const totals = calcTotals([{ price: 20000, qty: 3 }], findPromo(PROMOS, "hemat10"));
+    expect(totals.discount).toBe(6000);
+    expect(totals.total).toBe(60000 - 6000 + 15000);
+  });
+
+  it("GRATISONGKIR memotong ongkir Rp 15.000", () => {
+    const totals = calcTotals([{ price: 20000, qty: 3 }], findPromo(PROMOS, "GRATISONGKIR"));
+    expect(totals.discount).toBe(15000);
+    expect(totals.total).toBe(60000);
+  });
+
+  it("GRATISONGKIR tidak memotong apa pun bila ongkir sudah Rp 0", () => {
+    const totals = calcTotals([{ price: 60000, qty: 2 }], findPromo(PROMOS, "GRATISONGKIR"));
+    expect(totals.discount).toBe(0);
+    expect(totals.total).toBe(120000);
+  });
+
+  it("menolak kode promo yang tidak dikenal", () => {
+    expect(findPromo(PROMOS, "ASALASALAN")).toBeNull();
+  });
+
+  it("memberi nomor invoice berurutan per bulan", () => {
+    const orders = [{ invoiceCode: "BQ-202612-001" }, { invoiceCode: "BQ-202612-007" }, { invoiceCode: "BQ-202611-020" }];
+    expect(nextInvoiceCode(orders, "2026-12-17T10:00:00")).toBe("BQ-202612-008");
+    expect(nextInvoiceCode(orders, "2027-01-02T10:00:00")).toBe("BQ-202701-001");
+  });
+
+  it("menggeser status sesuai urutan", () => {
+    expect(nextStatus("Menunggu Pembayaran")).toBe("Dikemas");
+    expect(nextStatus("Dikemas")).toBe("Dikirim");
+    expect(nextStatus("Dikirim")).toBe("Selesai");
+    expect(nextStatus("Selesai")).toBeNull();
+  });
+});

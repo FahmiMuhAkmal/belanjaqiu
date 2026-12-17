@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- All app data (users, products, orders, cart, session) lives in the browser store in `src/lib/store.tsx`, seeded from `src/data/mockData.ts` and persisted to localStorage. Why: the user asked for a frontend-only demo with no backend.
+- Money and order rules (totals, shipping, promo, invoice numbers) are pure functions in `src/lib/pricing.ts` with tests in `src/test/`. Why: keeps the rules testable and out of components.
+- Dates are stored as local `YYYY-MM-DDTHH:mm:ss` strings and formatted by string parsing, never `toLocale*`. Why: server and browser timezones differ and would break hydration.
