@@ -1,7 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Outlet, createFileRoute } from "@tanstack/react-router";
 
-import { Logo } from "@/components/app/Logo";
-import { RoleSwitch } from "@/components/app/RoleSwitch";
+import { AdminLayout } from "@/components/app/AdminLayout";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -15,22 +14,13 @@ export const Route = createFileRoute("/admin")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  component: AdminPage,
+  component: AdminRoute,
 });
 
-function AdminPage() {
+function AdminRoute() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md rounded-3xl border bg-card p-8 text-center shadow-soft">
-        <Logo className="justify-center" />
-        <h1 className="mt-6 text-2xl font-bold">Halaman admin belum selesai</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Dashboard, kelola produk & pesanan, dan kelola pengguna belum dibuat.
-        </p>
-        <div className="mt-6 flex justify-center">
-          <RoleSwitch tone="dark" />
-        </div>
-      </div>
-    </div>
+    <AdminLayout>
+      <Outlet />
+    </AdminLayout>
   );
 }

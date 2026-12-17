@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { PROMOS } from "@/data/mockData";
-import { calcTotals, findPromo, formatRupiah, nextInvoiceCode, nextStatus } from "@/lib/pricing";
+import {
+  calcTotals,
+  findPromo,
+  formatRupiah,
+  monthlyRevenue,
+  nextInvoiceCode,
+  nextStatus,
+} from "@/lib/pricing";
 
 describe("aturan belanja", () => {
   it("menulis harga sebagai Rp 15.000", () => {
@@ -57,5 +64,20 @@ describe("aturan belanja", () => {
     expect(nextStatus("Dikemas")).toBe("Dikirim");
     expect(nextStatus("Dikirim")).toBe("Selesai");
     expect(nextStatus("Selesai")).toBeNull();
+  });
+
+  it("menghitung pendapatan bulanan hanya dari pesanan yang sudah dibayar, melintasi tahun", () => {
+    const orders = [
+      { status: "Selesai" as const, total: 50000, createdAt: "2026-12-02T08:00:00" },
+      { status: "Dikemas" as const, total: 20000, createdAt: "2026-12-16T08:00:00" },
+      { status: "Menunggu Pembayaran" as const, total: 99000, createdAt: "2026-12-17T08:00:00" },
+      { status: "Dikirim" as const, total: 30000, createdAt: "2027-01-05T08:00:00" },
+      { status: "Selesai" as const, total: 70000, createdAt: "2026-10-01T08:00:00" },
+    ];
+    expect(monthlyRevenue(orders, "2027-01", 3)).toEqual([
+      { month: "2026-11", revenue: 0, orders: 0 },
+      { month: "2026-12", revenue: 70000, orders: 2 },
+      { month: "2027-01", revenue: 30000, orders: 1 },
+    ]);
   });
 });

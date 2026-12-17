@@ -56,6 +56,41 @@ export function nextStatus(status: OrderStatus): OrderStatus | null {
   return ORDER_STATUSES[index + 1] ?? null;
 }
 
+/** Orders still waiting for payment are not counted as revenue yet. */
+export function isPaid(status: OrderStatus): boolean {
+  return status !== "Menunggu Pembayaran";
+}
+
+export interface MonthRevenue {
+  /** YYYY-MM */
+  month: string;
+  revenue: number;
+  orders: number;
+}
+
+/** Paid revenue for the `count` months ending at `endMonth` (YYYY-MM), oldest first. */
+export function monthlyRevenue(
+  orders: Pick<Order, "status" | "total" | "createdAt">[],
+  endMonth: string,
+  count: number,
+): MonthRevenue[] {
+  let year = Number(endMonth.slice(0, 4));
+  let month = Number(endMonth.slice(5, 7));
+  const months: string[] = [];
+  for (let i = 0; i < count; i++) {
+    months.unshift(`${year}-${String(month).padStart(2, "0")}`);
+    month -= 1;
+    if (month === 0) {
+      month = 12;
+      year -= 1;
+    }
+  }
+  return months.map((key) => {
+    const paid = orders.filter((o) => isPaid(o.status) && o.createdAt.startsWith(key));
+    return { month: key, revenue: paid.reduce((sum, o) => sum + o.total, 0), orders: paid.length };
+  });
+}
+
 /** Local timestamp string for "now", YYYY-MM-DDTHH:mm:ss. */
 export function toLocalStamp(date: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
