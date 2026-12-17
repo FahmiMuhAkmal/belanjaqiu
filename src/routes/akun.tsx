@@ -46,13 +46,25 @@ function AkunPage() {
       <ClientLayout>
         <div className="mx-auto max-w-md rounded-3xl border border-dashed bg-card px-6 py-14 text-center">
           <h1 className="text-2xl font-bold">Masuk dulu, ya</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Riwayat pesanan dan profil hanya tampil setelah Anda masuk.</p>
-          <Link
-            to="/login"
-            className="mt-6 inline-flex h-11 items-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-          >
-            Masuk
-          </Link>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pilih cara masuk. Riwayat pesanan dan profil tampil setelah Anda masuk.
+          </p>
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <Link
+              to="/login"
+              search={{ role: "Client" }}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              Masuk sebagai Client
+            </Link>
+            <Link
+              to="/login"
+              search={{ role: "Admin" }}
+              className="inline-flex h-11 items-center justify-center rounded-full border border-input bg-card px-6 text-sm font-semibold hover:bg-accent"
+            >
+              Masuk sebagai Admin
+            </Link>
+          </div>
         </div>
       </ClientLayout>
     );

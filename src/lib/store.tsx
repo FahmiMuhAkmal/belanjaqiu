@@ -43,7 +43,7 @@ function seedState(): AppState {
     products: PRODUCTS,
     orders: ORDERS,
     cart: [],
-    session: { userId: "u3", lastClientId: "u3", lastAdminId: "u1" },
+    session: { userId: null, lastClientId: "u3", lastAdminId: "u1" },
   };
 }
 
@@ -332,7 +332,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return ok();
     };
 
-    const resetDemo: Store["resetDemo"] = () => commit(() => seedState());
+    // Resetting the demo data must not sign the current user out.
+    const resetDemo: Store["resetDemo"] = () =>
+      commit((s) => ({ ...seedState(), session: s.session }));
 
     return {
       login,
